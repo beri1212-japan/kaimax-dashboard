@@ -998,6 +998,9 @@
   .sms-len { float:right; font-size:11px; font-weight:400; color:var(--ink-3); }
   .sms-confirm { margin-top:8px; background:#fff; border:1.5px solid var(--accent, #1a73e8); border-radius:9px; padding:10px; }
   .sms-cf-t { font-size:12.5px; font-weight:700; margin-bottom:6px; }
+  .sms-cf-n { float:right; font-weight:400; color:var(--ink-3); } .sms-cf-n.over { color:#c5221f; font-weight:700; }
+  .sms-cf-ta { width:100%; box-sizing:border-box; font-size:13px; line-height:1.5; font-family:inherit; border:1px solid var(--line); border-radius:6px; padding:7px 8px; resize:vertical; }
+  .sms-cf-hint { font-size:11px; color:var(--ink-3); margin-top:4px; }
   .sms-cf-b { font-size:12.5px; line-height:1.5; background:var(--bg-soft, #f8f9fa); border-radius:6px; padding:8px; }
   .sms-cf-btns { display:flex; gap:8px; margin-top:8px; }
   .sms-go { flex:1; background:var(--accent, #1a73e8); color:#fff; border:0; border-radius:8px; padding:10px; font-weight:700; font-size:14px; font-family:inherit; cursor:pointer; }
@@ -4778,7 +4781,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1129b'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1129c'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
@@ -4983,12 +4986,15 @@
   // ===== SMSをシステムから送る（メディア4u Aurora SMS CONSOLE。2026/11/29〜）=====
   // 1通（全角70字）に収まる短い文面。{URL} は送信時に短縮URL（回答ページ）に置き換わる
   const SMS_SHORT = [
-    { stage: '1', label: '① 初回（不在）', text: '【インディオ富山】{N}様 査定の件でお電話しました。ご状況をこちらからお知らせください{URL}' },
-    { stage: '2', label: '② 2回目（ご希望を聞く）', text: '【インディオ富山】{N}様 査定の件、ご希望の金額をお聞かせください。精一杯査定します{URL}' },
-    { stage: '3', label: '③ 最後のご案内', text: '【インディオ富山】{N}様 査定の最後のご案内です。ご希望か、ご不要の旨をお知らせください{URL}' },
-    { stage: 'r', label: '⑤ 他社でお話が進んでいる方へ', text: '【インディオ富山】{N}様 他社様の見積額を基準に、上乗せを目指して査定します{URL}' },
-    { stage: '4', label: '④ 査定日程のご案内', text: '【インディオ富山】{N}様 査定日程のご案内です。ご希望の日時をお選びください{URL}' },
+    { stage: '1', label: '① 初回（不在）', text: '【インディオ富山】{N}様 お車（{C}）の査定の件でお電話しました。ご都合の良い時に、現在のご状況を下記からお知らせください（30秒ほどで完了します）。{URL}' },
+    { stage: '2', label: '② 2回目（ご希望を聞く）', text: '【インディオ富山】{N}様 先日お電話した査定の件、その後いかがでしょうか。ご希望の金額やご都合をお聞かせいただければ、近づけるよう精一杯査定いたします。だいたいで大丈夫です。{URL}' },
+    { stage: '3', label: '③ 最後のご案内', text: '【インディオ富山】{N}様 査定の件で何度かご連絡し失礼いたしました。最後のご案内です。ご希望（金額・時期）をお聞かせください。ご不要の場合は「今回は見送る」を選んでいただければ、以降のご連絡は控えます。{URL}' },
+    { stage: 'r', label: '⑤ 他社でお話が進んでいる方へ', text: '【インディオ富山】{N}様 お車（{C}）の件、他社様でお話が進んでいると伺いました。ご契約前でしたら、他社様のお見積額を基準に上乗せを目指して当社も査定いたします。比べてからのご判断で大丈夫です。{URL}' },
+    { stage: '4', label: '④ 査定日程のご案内', text: '【インディオ富山】{N}様 お車の査定日程のご案内です。ご希望の日時を下記からお選びいただけます（出張・来店とも無料）。{URL}' },
   ];
+  // 文字数と通数（長文は1通あたり66字で数える＝ドコモ基準。短縮URLは19字）
+  function smsLen(body) { return body.replace(/\{URL\}/g, '').replace(/\n/g, '  ').length + (body.includes('{URL}') ? 19 : 0); }
+  function smsParts(n) { return n <= 70 ? 1 : Math.ceil(n / 66); }
   const KAIMAX_SMS_URL = String(KAIMAX_API_URL).replace('kaimax-api', 'kaimax-sms');
   let _smsEnabled = null; // null=未確認
   async function smsEnabled() {
@@ -4999,7 +5005,8 @@
   }
   function smsBody(c, t) {
     const n = String(c.customer || '').replace(/[\s　]+/g, '').slice(0, 8) || 'お客';
-    return t.text.replace('{N}', n);
+    const car = String(c.car || '').replace(/[\s　]+/g, ' ').trim().slice(0, 12) || 'お車';
+    return t.text.replace('{N}', n).replace('{C}', car);
   }
   function smsState(r) {
     if (r.error) return ['ng', '送れず', r.error];
@@ -5024,13 +5031,13 @@
     const tel = String(c.tel || '').replace(/[^\d]/g, '');
     const mobile = /^0[6789]0\d{8}$|^020\d{8}$/.test(tel);
     const fmt = (iso) => { const d = new Date(iso); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-    const hist = rows.length ? `<div class="sms-hist">${rows.map(r => { const [cls, lab, sub] = smsState(r); return `<div class="sms-h"><span class="sms-st ${cls}">${lab}</span><span class="sms-ht">${fmt(r.sent_at)} ${smsEsc(r.template || '')}</span>${sub ? `<span class="sms-hs">${smsEsc(sub)}</span>` : ''}</div>`; }).join('')}<button class="sms-mini" data-act="check">結果を今すぐ確認</button></div>` : '';
+    const hist = rows.length ? `<div class="sms-hist">${rows.map(r => { const [cls, lab, sub] = smsState(r); return `<div class="sms-h"><span class="sms-st ${cls}">${lab}</span><span class="sms-ht">${fmt(r.sent_at)} ${smsEsc(r.template || '')}${r.sent_by ? ' ／ ' + smsEsc(String(r.sent_by).split('@')[0]) : ''}</span>${sub ? `<span class="sms-hs">${smsEsc(sub)}</span>` : ''}</div>`; }).join('')}<button class="sms-mini" data-act="check">結果を今すぐ確認</button></div>` : '';
     let main;
     if (opt && opt.sms_optout) main = `<div class="sms-stop">この案件はSMS停止中です（${smsEsc(opt.sms_optout_reason || '')}）<button class="sms-mini" data-act="unstop">停止を解除</button></div>`;
     else if (!mobile) main = `<div class="sms-stop">電話番号が携帯番号ではないため、SMSは送れません</div>`;
-    else main = `<div class="msg-list">${SMS_SHORT.map((t, i) => { const b = smsBody(c, t); const len = b.replace('{URL}', '').length; return `<button class="msg-tpl-btn sms-tpl" data-si="${i}"><span class="mt-label">${t.label}<span class="sms-len">本文${len}字＋URL</span></span><span class="mt-prev">${smsEsc(b.replace('{URL}', ' [回答ページのURL]'))}</span></button>`; }).join('')}</div>
+    else main = `<div class="msg-list">${SMS_SHORT.map((t, i) => { const b = smsBody(c, t); const len = smsLen(b); return `<button class="msg-tpl-btn sms-tpl" data-si="${i}"><span class="mt-label">${t.label}<span class="sms-len">${len}字・${smsParts(len)}通分</span></span><span class="mt-prev">${smsEsc(b.replace('{URL}', ' [回答ページのURL]'))}</span></button>`; }).join('')}</div>
       <div class="sms-confirm" hidden></div>`;
-    return `<div class="sms-sec"><div class="sms-sec-h">SMSで送る（システムから送信・1通）<span>${smsEsc(c.tel || '')}</span></div>${main}${hist}
+    return `<div class="sms-sec"><div class="sms-sec-h">SMSで送る（システムから送信）<span>${smsEsc(c.tel || '')}</span></div>${main}${hist}
       ${opt && !opt.sms_optout && mobile ? '<button class="sms-mini sms-stopbtn" data-act="stop">この案件へのSMSを止める</button>' : ''}</div>
       <div class="sms-sec-h sms-copy-h">コピーして自分の携帯から送る</div>`;
   }
@@ -5064,8 +5071,13 @@
         const tp = SMS_SHORT[+sb.dataset.si], body = smsBody(c, tp);
         const cf = o.querySelector('.sms-confirm'); if (!cf) return;
         cf.hidden = false;
-        cf.innerHTML = `<div class="sms-cf-t">この内容で ${smsEsc(c.customer || '')} 様（${smsEsc(c.tel || '')}）に送ります</div><div class="sms-cf-b">${smsEsc(body.replace('{URL}', ' [回答ページのURL]'))}</div>
+        cf.innerHTML = `<div class="sms-cf-t">この内容で ${smsEsc(c.customer || '')} 様（${smsEsc(c.tel || '')}）に送ります<span class="sms-cf-n"></span></div>
+          <textarea class="sms-cf-ta" rows="5">${smsEsc(body)}</textarea>
+          <div class="sms-cf-hint">{URL} の所に回答ページの短いURL（19字）が入ります。文面はここで直せます。</div>
           <div class="sms-cf-btns"><button class="sms-go" data-act="send" data-si="${sb.dataset.si}">送信する</button><button class="sms-mini" data-act="cancel">やめる</button></div>`;
+        const ta = cf.querySelector('.sms-cf-ta'), cn = cf.querySelector('.sms-cf-n');
+        const upd = () => { const n = smsLen(ta.value); cn.textContent = `${n}字・${smsParts(n)}通分`; cn.className = 'sms-cf-n' + (n > 670 ? ' over' : ''); };
+        ta.addEventListener('input', upd); upd();
         cf.scrollIntoView({ block: 'nearest' });
         return;
       }
@@ -5077,7 +5089,7 @@
         act(async () => {
           ab.disabled = true; const old = ab.textContent; ab.textContent = '処理中…';
           let r;
-          if (a === 'send') { const tp = SMS_SHORT[+ab.dataset.si]; r = await postWebhook('sms_send', { no: c.no, text: smsBody(c, tp), stage: tp.stage, template: tp.label }, 1, KAIMAX_SMS_URL); }
+          if (a === 'send') { const tp = SMS_SHORT[+ab.dataset.si]; const ta = o.querySelector('.sms-cf-ta'); const txt = (ta ? ta.value : smsBody(c, tp)).trim(); if (!txt || smsLen(txt) > 670) { showToast('本文が空か、長すぎます（670字まで）', true); ab.textContent = old; ab.disabled = false; return; } r = await postWebhook('sms_send', { no: c.no, text: txt, stage: tp.stage, template: tp.label }, 1, KAIMAX_SMS_URL); }
           else if (a === 'check') r = await postWebhook('sms_check', { no: c.no }, 2, KAIMAX_SMS_URL);
           else if (a === 'stop') r = await postWebhook('sms_optout', { no: c.no, optout: true, reason: '手動で停止' }, 3, KAIMAX_SMS_URL);
           else if (a === 'unstop') r = await postWebhook('sms_optout', { no: c.no, optout: false }, 3, KAIMAX_SMS_URL);
