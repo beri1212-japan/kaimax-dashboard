@@ -989,6 +989,29 @@
   .msg-tpl-btn:hover { background:var(--bg-soft); border-color:var(--accent-soft); }
   .msg-tpl-btn .mt-label { display:block; font-size:14px; font-weight:700; color:var(--ink); }
   .msg-tpl-btn .mt-prev { display:block; font-size:11.5px; color:var(--ink-3); margin-top:3px; line-height:1.45; white-space:normal; }
+  /* SMS送信（システムから） */
+  #msg-overlay .qc-modal { max-height:92vh; overflow-y:auto; }
+  .sms-sec { border:1px solid var(--accent-soft); background:#f8fbff; border-radius:10px; padding:10px; margin-bottom:12px; }
+  .sms-sec-h { font-size:12.5px; font-weight:700; color:var(--accent-dark, #1557b0); margin:0 0 8px; display:flex; justify-content:space-between; gap:8px; }
+  .sms-sec-h span { color:var(--ink-3); font-weight:400; }
+  .sms-copy-h { color:var(--ink-2, #3c4043); margin-top:4px; }
+  .sms-len { float:right; font-size:11px; font-weight:400; color:var(--ink-3); }
+  .sms-confirm { margin-top:8px; background:#fff; border:1.5px solid var(--accent, #1a73e8); border-radius:9px; padding:10px; }
+  .sms-cf-t { font-size:12.5px; font-weight:700; margin-bottom:6px; }
+  .sms-cf-b { font-size:12.5px; line-height:1.5; background:var(--bg-soft, #f8f9fa); border-radius:6px; padding:8px; }
+  .sms-cf-btns { display:flex; gap:8px; margin-top:8px; }
+  .sms-go { flex:1; background:var(--accent, #1a73e8); color:#fff; border:0; border-radius:8px; padding:10px; font-weight:700; font-size:14px; font-family:inherit; cursor:pointer; }
+  .sms-go:disabled { background:#9aa0a6; }
+  .sms-mini { background:#fff; border:1px solid var(--line); border-radius:7px; padding:6px 10px; font-size:12px; font-family:inherit; cursor:pointer; color:var(--ink-2, #3c4043); }
+  .sms-stopbtn { margin-top:8px; color:#c5221f; }
+  .sms-stop { font-size:12.5px; color:#c5221f; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .sms-hist { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; gap:5px; }
+  .sms-h { font-size:12px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+  .sms-st { font-size:11px; font-weight:700; border-radius:4px; padding:1px 6px; }
+  .sms-st.ok { background:#e6f4ea; color:#137333; } .sms-st.open { background:#e8f0fe; color:#1557b0; }
+  .sms-st.wait { background:#f1f3f4; color:#5f6368; } .sms-st.warn { background:#fef7e0; color:#8a5a00; } .sms-st.ng { background:#fce8e6; color:#c5221f; }
+  .sms-ht { color:var(--ink-2, #3c4043); } .sms-hs { color:var(--ink-3); font-size:11px; width:100%; }
+  .sms-hist .sms-mini { align-self:flex-start; margin-top:2px; }
   /* 顧客回答一覧モーダル */
   .qc-modal.rep-modal { max-width: 520px; }
   .rep-list { display:flex; flex-direction:column; gap:10px; max-height:66vh; overflow-y:auto; padding-top:4px; }
@@ -4722,7 +4745,7 @@
   }
   // GAS Webhookは一時的な503(Service Unavailable)を「連続して」返すことがある（Google側の負荷）。
   // その間は自動でリトライして保存を確実にする。連続503のバースト(数秒〜十数秒)を乗り切れるよう多めに試行。
-  async function postWebhook(action, payload, tries = 8) {
+  async function postWebhook(action, payload, tries = 8, url = KAIMAX_API_URL) {
     // バックオフ(ms): 300,700,1200,1800,2600,3500,4500 … 最大合計 ≈15秒
     const waits = [300, 700, 1200, 1800, 2600, 3500, 4500];
     let lastStatus = 0, lastKind = '';
@@ -4731,7 +4754,7 @@
         const token = await getAccessToken();
         if (!token) { lastKind = 'auth'; break; } // 未ログイン（期限切れ）→再送は復帰時に
         const body = JSON.stringify({ action, payload });
-        const res = await fetch(KAIMAX_API_URL, {
+        const res = await fetch(url, {
           method: 'POST',
           body,
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
@@ -4755,7 +4778,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1122a'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1129a'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
@@ -4957,6 +4980,60 @@
       { label: 'URLのみ', text: url },
     ];
   }
+  // ===== SMSをシステムから送る（メディア4u Aurora SMS CONSOLE。2026/11/29〜）=====
+  // 1通（全角70字）に収まる短い文面。{URL} は送信時に短縮URL（回答ページ）に置き換わる
+  const SMS_SHORT = [
+    { stage: '1', label: '① 初回（不在）', text: '【インディオ富山】{N}様 査定の件でお電話しました。ご状況をこちらからお知らせください{URL}' },
+    { stage: '2', label: '② 2回目（ご希望を聞く）', text: '【インディオ富山】{N}様 査定の件、ご希望の金額をお聞かせください。精一杯査定します{URL}' },
+    { stage: '3', label: '③ 最後のご案内', text: '【インディオ富山】{N}様 査定の最後のご案内です。ご希望か、ご不要の旨をお知らせください{URL}' },
+    { stage: 'r', label: '⑤ 他社でお話が進んでいる方へ', text: '【インディオ富山】{N}様 他社様の見積額を基準に、上乗せを目指して査定します{URL}' },
+    { stage: '4', label: '④ 査定日程のご案内', text: '【インディオ富山】{N}様 査定日程のご案内です。ご希望の日時をお選びください{URL}' },
+  ];
+  const KAIMAX_SMS_URL = String(KAIMAX_API_URL).replace('kaimax-api', 'kaimax-sms');
+  let _smsEnabled = null; // null=未確認
+  async function smsEnabled() {
+    if (_smsEnabled !== null) return _smsEnabled;
+    try { if (localStorage.getItem('kaimax.smsPreview') === '1') return (_smsEnabled = true); } catch (e) {} // 画面確認用（送信は設定が無いとエラーになる）
+    try { const r = await postWebhook('sms_config', {}, 1, KAIMAX_SMS_URL); _smsEnabled = !!(r.ok && r.data && r.data.enabled); } catch (e) { _smsEnabled = false; }
+    return _smsEnabled;
+  }
+  function smsBody(c, t) {
+    const n = String(c.customer || '').replace(/[\s　]+/g, '').slice(0, 8) || 'お客';
+    return t.text.replace('{N}', n);
+  }
+  function smsState(r) {
+    if (r.error) return ['ng', '送れず', r.error];
+    const s = r.status || '';
+    if (s === 'リダイレクト') return ['open', 'ページを開いた', ''];
+    if (s === '送信済') return ['ok', '届いた', ''];
+    if (!s || s === '受付' || /送信中|処理中|送信前|未送信|承認待ち/.test(s)) return ['wait', '送信中', ''];
+    if (s === '配信停止希望' || s === '403') return ['ng', '配信停止', s];
+    if (/無効|送信不可|受信拒否|未払/.test(s)) return ['ng', '届かない', s];
+    return ['warn', r.final ? '届かず' : '届かず（再確認中）', s];
+  }
+  function smsEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  async function smsSectionHtml(c) {
+    let rows = [], opt = null;
+    try {
+      const [h, k] = await Promise.all([
+        sbc.from('kaimax_sms').select('sent_at,template,body,status,final,error,sent_by').eq('case_no', c.no).order('sent_at', { ascending: false }).limit(8),
+        sbc.from('kaimax_cases').select('sms_optout,sms_optout_reason').eq('case_no', c.no).is('deleted_at', null).maybeSingle(),
+      ]);
+      rows = h.data || []; opt = k.data || null;
+    } catch (e) {}
+    const tel = String(c.tel || '').replace(/[^\d]/g, '');
+    const mobile = /^0[6789]0\d{8}$|^020\d{8}$/.test(tel);
+    const fmt = (iso) => { const d = new Date(iso); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const hist = rows.length ? `<div class="sms-hist">${rows.map(r => { const [cls, lab, sub] = smsState(r); return `<div class="sms-h"><span class="sms-st ${cls}">${lab}</span><span class="sms-ht">${fmt(r.sent_at)} ${smsEsc(r.template || '')}</span>${sub ? `<span class="sms-hs">${smsEsc(sub)}</span>` : ''}</div>`; }).join('')}<button class="sms-mini" data-act="check">結果を今すぐ確認</button></div>` : '';
+    let main;
+    if (opt && opt.sms_optout) main = `<div class="sms-stop">この案件はSMS停止中です（${smsEsc(opt.sms_optout_reason || '')}）<button class="sms-mini" data-act="unstop">停止を解除</button></div>`;
+    else if (!mobile) main = `<div class="sms-stop">電話番号が携帯番号ではないため、SMSは送れません</div>`;
+    else main = `<div class="msg-list">${SMS_SHORT.map((t, i) => { const b = smsBody(c, t); const len = b.replace('{URL}', '').length; return `<button class="msg-tpl-btn sms-tpl" data-si="${i}"><span class="mt-label">${t.label}<span class="sms-len">本文${len}字＋URL</span></span><span class="mt-prev">${smsEsc(b.replace('{URL}', ' [回答ページのURL]'))}</span></button>`; }).join('')}</div>
+      <div class="sms-confirm" hidden></div>`;
+    return `<div class="sms-sec"><div class="sms-sec-h">SMSで送る（システムから送信・1通）<span>${smsEsc(c.tel || '')}</span></div>${main}${hist}
+      ${opt && !opt.sms_optout && mobile ? '<button class="sms-mini sms-stopbtn" data-act="stop">この案件へのSMSを止める</button>' : ''}</div>
+      <div class="sms-sec-h sms-copy-h">コピーして自分の携帯から送る</div>`;
+  }
   window.openMsgModal = async function (no) {
     const c = (allCases || []).find(x => x.no === no) || (cases || []).find(x => x.no === no);
     if (!c) return;
@@ -4964,19 +5041,55 @@
     const tpls = messageTemplates(c);
     let o = document.getElementById('msg-overlay');
     if (!o) { o = document.createElement('div'); o.id = 'msg-overlay'; o.className = 'qc-overlay'; document.body.appendChild(o); }
-    o.innerHTML = `
+    const canSms = await smsEnabled();
+    const render = async () => {
+      o.innerHTML = `
       <div class="qc-modal">
         <div class="qc-head"><svg class="ic"><use href="#ic-mail"/></svg> 送信する文面を選ぶ <button class="qc-x" data-mc="close">×</button></div>
-        <div class="qc-sub"><b>${c.customer || '(顧客名未入力)'}</b> 様 ／ ${c.car || ''}<br>タップで「文面＋回答URL」をコピー → SMS/メールに貼り付け</div>
-        <div class="msg-list">${tpls.map((t, i) => `<button class="msg-tpl-btn" data-i="${i}"><span class="mt-label">${t.label}</span><span class="mt-prev">${t.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').slice(0, 60)}…</span></button>`).join('')}</div>
+        <div class="qc-sub"><b>${smsEsc(c.customer || '(顧客名未入力)')}</b> 様 ／ ${smsEsc(c.car || '')}${canSms ? '' : '<br>タップで「文面＋回答URL」をコピー → SMS/メールに貼り付け'}</div>
+        ${canSms ? await smsSectionHtml(c) : ''}
+        <div class="msg-list">${tpls.map((t, i) => `<button class="msg-tpl-btn" data-i="${i}"><span class="mt-label">${t.label}</span><span class="mt-prev">${smsEsc(t.text).slice(0, 60)}…</span></button>`).join('')}</div>
       </div>`;
+    };
+    await render();
     o.classList.add('show');
-    let handled = false;
+    let handled = false, busy = false;
+    async function act(fn) { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } }
     function pick(ev) {
       const t = ev.target; if (!t || !t.closest) return;
       if (t.closest('[data-mc="close"]')) { o.classList.remove('show'); return; }
+      const sb = t.closest('.sms-tpl');
+      if (sb) {
+        if (ev.type !== 'click') return;
+        const tp = SMS_SHORT[+sb.dataset.si], body = smsBody(c, tp);
+        const cf = o.querySelector('.sms-confirm'); if (!cf) return;
+        cf.hidden = false;
+        cf.innerHTML = `<div class="sms-cf-t">この内容で ${smsEsc(c.customer || '')} 様（${smsEsc(c.tel || '')}）に送ります</div><div class="sms-cf-b">${smsEsc(body.replace('{URL}', ' [回答ページのURL]'))}</div>
+          <div class="sms-cf-btns"><button class="sms-go" data-act="send" data-si="${sb.dataset.si}">送信する</button><button class="sms-mini" data-act="cancel">やめる</button></div>`;
+        cf.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      const ab = t.closest('[data-act]');
+      if (ab) {
+        if (ev.type !== 'click') return;
+        const a = ab.dataset.act;
+        if (a === 'cancel') { const cf = o.querySelector('.sms-confirm'); if (cf) { cf.hidden = true; cf.innerHTML = ''; } return; }
+        act(async () => {
+          ab.disabled = true; const old = ab.textContent; ab.textContent = '処理中…';
+          let r;
+          if (a === 'send') { const tp = SMS_SHORT[+ab.dataset.si]; r = await postWebhook('sms_send', { no: c.no, text: smsBody(c, tp), stage: tp.stage, template: tp.label }, 1, KAIMAX_SMS_URL); }
+          else if (a === 'check') r = await postWebhook('sms_check', { no: c.no }, 2, KAIMAX_SMS_URL);
+          else if (a === 'stop') r = await postWebhook('sms_optout', { no: c.no, optout: true, reason: '手動で停止' }, 3, KAIMAX_SMS_URL);
+          else if (a === 'unstop') r = await postWebhook('sms_optout', { no: c.no, optout: false }, 3, KAIMAX_SMS_URL);
+          const okk = r && r.ok && r.data && r.data.status === 'success';
+          showToast((r && r.data && r.data.message) || (a === 'send' ? '送信結果が分かりませんでした。履歴で確認してください（もう一度押さないでください）' : '失敗しました'), !okk);
+          ab.textContent = old; ab.disabled = false;
+          await render();
+        });
+        return;
+      }
       const btn = t.closest('.msg-tpl-btn');
-      if (btn) { if (handled) return; handled = true; ev.preventDefault(); copyText(tpls[+btn.dataset.i].text, '文面をコピーしました（SMS/メールに貼り付け）'); o.classList.remove('show'); return; }
+      if (btn && btn.dataset.i != null) { if (handled) return; handled = true; ev.preventDefault(); copyText(tpls[+btn.dataset.i].text, '文面をコピーしました（SMS/メールに貼り付け）'); o.classList.remove('show'); return; }
       if (!t.closest('.qc-modal')) o.classList.remove('show');
     }
     o.onclick = pick;
