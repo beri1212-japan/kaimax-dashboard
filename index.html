@@ -4778,7 +4778,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1129a'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1129b'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
@@ -6712,6 +6712,7 @@
             <span style="display:flex;gap:6px;align-items:center;">
               <input type="text" id="dp-tel" value="${esc(c.tel)}" placeholder="090-1234-5678" style="flex:1;min-width:0;">
               ${telDigits && !isNew ? `<a href="tel:${telDigits}" class="url-copy-btn" style="text-decoration:none;white-space:nowrap;" onclick="openQuickCall(${c.no});"><svg class="ic"><use href="#ic-phone"/></svg> 発信</a>` : ''}
+              ${!isNew ? `<button type="button" class="url-copy-btn" style="white-space:nowrap;" title="SMSを送る・文面をコピー" onclick="openMsgModal(${c.no});"><svg class="ic"><use href="#ic-mail"/></svg> SMS</button>` : ''}
             </span></label>
           <label class="edit-field"><span class="ef-label">担当者</span>
             <input type="text" id="dp-assignee" list="dp-assignee-list" value="${esc(c.assignee)}" placeholder="例:高木">
