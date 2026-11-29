@@ -2525,6 +2525,24 @@
   .nav-toggle { display: none; background: none; border: 0; color: var(--ink-2); cursor: pointer; padding: 6px; margin-right: 2px; }
   .nav-toggle .ic { width: 22px; height: 22px; }
   .today-banner .icon .ic { width: 22px; height: 22px; }
+  /* 案件一覧では「本日の優先対応」を細い1行の帯にし、上部の余白を詰める（1129e） */
+  body[data-page="cases"] .today-banner { padding-top:6px !important; padding-bottom:6px !important; gap:10px !important; align-items:center !important; }
+  body[data-page="cases"] .today-banner .icon .ic { width:16px; height:16px; }
+  body[data-page="cases"] .today-banner > div:nth-child(2) { display:flex; align-items:baseline; gap:4px 12px; flex-wrap:wrap; min-width:0; }
+  body[data-page="cases"] .today-banner h3 { font-size:14px !important; margin:0 !important; }
+  body[data-page="cases"] .today-banner .meta { font-size:11.5px !important; letter-spacing:0 !important; }
+  body[data-page="cases"] .today-banner .count { font-size:20px !important; line-height:1.2 !important; }
+  body[data-page="cases"] .today-banner .count span { font-size:12px !important; margin-left:3px !important; }
+  #page-cases .filters { padding:7px 24px 6px !important; }
+  #page-cases .fb-on { margin-top:5px; }
+  #page-cases .container { padding-top:8px; }
+  #page-cases .section-title { display:none; }
+  #page-cases .table-controls { margin-bottom:6px; }
+  #page-cases .cg-help { font-size:11px; margin:0 0 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @media (max-width:720px) {
+    body[data-page="cases"] .today-banner .meta { display:none; }
+    #page-cases .filters { padding:7px 12px 6px !important; }
+  }
   .task-chip .ic, .btn-new-inline .ic, .url-copy-btn .ic, .call-quick-btn .ic, .call-edit-btn .ic { width: 14px; height: 14px; }
   .fab-new .ic { width: 16px; height: 16px; }
 
@@ -2958,10 +2976,10 @@
       <input type="text" class="search-box" id="case-search" placeholder="顧客名・車種・案件番号で検索...">
       <button class="btn-new-inline" id="newCaseInline" title="店頭査定・カーセンサーなど、MOTA以外の案件を手入力で登録"><svg class="ic"><use href="#ic-plus"/></svg> 新規案件登録</button>
       <div class="cv-toggle" role="group" aria-label="表示の切り替え"><button type="button" id="cv-card" onclick="setCaseView('card')">カード</button><button type="button" id="cv-grid" onclick="setCaseView('grid')">表（スプシ）</button></div>
-      <div class="table-info">表示: <b id="row-count">0</b> 件 / 全 <b id="row-count-all">0</b> 件</div>
+      <div class="table-info" title="入札日が新しい順">表示: <b id="row-count">0</b> 件 / 全 <b id="row-count-all">0</b> 件</div>
     </div>
     <div id="case-grid-area" hidden>
-      <div class="cg-help">セルをクリックするとその場で編集できます。Enter・Tab・ほかの場所をクリックで保存（Escで取り消し）。矢印キーでセルを移動。灰色の列（受信日・媒体・入札）は自動で入る項目のため編集できません。カーソルを乗せると全文が見えます。NOを押すと詳細が開きます。</div>
+      <div class="cg-help" title="セルをクリックするとその場で編集できます。Enter・Tab・ほかの場所をクリックで保存（Escで取り消し）。矢印キーでセルを移動。灰色の列（受信日・媒体・入札）は自動で入る項目のため編集できません。カーソルを乗せると全文が見えます。NOを押すと詳細が開きます。">セルをクリックするとその場で編集できます。Enter・Tab・ほかの場所をクリックで保存（Escで取り消し）。矢印キーでセルを移動。灰色の列（受信日・媒体・入札）は自動で入る項目のため編集できません。カーソルを乗せると全文が見えます。NOを押すと詳細が開きます。</div>
       <div class="cg-topbar" id="cg-topbar" aria-hidden="true"><div></div></div>
       <div class="cg-wrap" id="case-grid-wrap"></div>
     </div>
@@ -4781,7 +4799,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1129d'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1129e'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
