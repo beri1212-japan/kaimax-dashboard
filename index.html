@@ -889,7 +889,7 @@
   .cg { border-collapse:separate; border-spacing:0; font-size:12px; color:var(--ink); width:max-content; }
   .cg th { position:sticky; top:0; z-index:3; background:#f8f9fa; font-size:11px; font-weight:700; color:var(--ink-3); text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); border-right:1px solid #eceef1; white-space:nowrap; }
   .cg th.ro { color:#9aa0a6; background:#f1f3f4; }
-  .cg td { height:26px; padding:3px 6px; border-bottom:1px solid #eceef1; border-right:1px solid #eceef1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:var(--w,160px); min-width:var(--mw,0); background:#fff; vertical-align:middle; outline:none; }
+  .cg td { font-size:12px; height:26px; padding:3px 6px; border-bottom:1px solid #eceef1; border-right:1px solid #eceef1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:var(--w,160px); min-width:var(--mw,0); background:#fff; vertical-align:middle; outline:none; }
   .cg th, .cg td { box-sizing:border-box; }
   .cg tr:hover td { background:#f8fafd; }
   .cg td.ed { cursor:text; }
@@ -904,7 +904,7 @@
   .cg td.err { background:#fce8e6 !important; }
   .cg .stk { position:sticky; z-index:2; }
   .cg th.stk { z-index:4; }
-  .cg .stk-0 { left:0; } .cg .stk-1 { left:44px; box-shadow:1px 0 0 #dadce0; }
+  .cg .stk-0 { left:0; } .cg .stk-1 { left:48px; box-shadow:1px 0 0 #dadce0; }
   .cg td.no a { color:var(--accent); font-weight:700; text-decoration:none; font-family:Arial,monospace; }
   .cg .cchip { display:inline-block; font-size:11px; margin-right:4px; color:var(--ink-2); }
   .cg .cchip b { color:var(--ink-3); font-weight:700; margin-right:1px; }
@@ -4494,14 +4494,14 @@
   const cgEsc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   // 列の定義。k=案件の項目 / api=保存時の項目名（update）/ type: ro(読取) text long(長文) select call
   const CG_COLS = [
-    { h: 'NO', k: 'no', type: 'no', w: 44, stk: 0 },
-    { h: '顧客名', k: 'customer', api: 'customer', type: 'text', w: 110, stk: 1 },
+    { h: 'NO', k: 'no', type: 'no', w: 48, stk: 0 },
+    { h: '顧客名', k: 'customer', api: 'customer', type: 'text', w: 118, stk: 1 },
     { h: '受信日', k: 'date', type: 'ro', w: 90 },
-    { h: '媒体', k: 'media', type: 'ro', w: 62 },
+    { h: '媒体', k: 'media', type: 'ro', w: 66 },
     { h: '担当', k: 'assignee', api: 'assignee', type: 'select', w: 52, opts: () => { const n = allAssignees().filter(x => !isArchived(x)); return [''].concat(n); } },
     { h: 'TEL', k: 'tel', api: 'tel', type: 'text', w: 112 },
-    { h: '車名', k: 'car', api: 'car', type: 'text', w: 140 },
-    { h: '年式', k: 'year', api: 'year', type: 'text', w: 56 },
+    { h: '車名', k: 'car', api: 'car', type: 'text', w: 176 },
+    { h: '年式', k: 'year', api: 'year', type: 'text', w: 44 },
     { h: '走行', k: 'mileage', api: 'mileage', type: 'text', w: 76 },
     { h: '入札', k: 'bidResult', type: 'ro', w: 48 },
     { h: 'コール', k: 'calls', type: 'call', w: 190 },
@@ -4781,7 +4781,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1129c'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1129d'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
