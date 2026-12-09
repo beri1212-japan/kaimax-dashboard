@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         kaimax MOTA取込（12:15/18:15）
 // @namespace    https://kaimax-indio.vercel.app/
-// @version      1.2.0
+// @version      1.2.1
 // @description  MOTA加盟店マイページから、受付中（新規・明細）・受付終了（入札結果）・権利獲得（お客様情報）を kaimax へ送る。ログインはID/パスワードを入れて、ロボット確認が通ったらログインボタンを押す（確認のチェックが出たら人が押す）
 // @match        https://autoc-one.jp/ullo/shop/*
 // @grant        GM_xmlhttpRequest
@@ -86,6 +86,8 @@
         while (Date.now() - t0 < (maxMs || 15000)) {
           let doc = null; try { doc = f.contentDocument; } catch { doc = null; }
           if (doc && /login/.test(doc.location.pathname)) return finish({ loginRequired: true });
+          // 2026/12/09〜 パスワード再設定などの別画面へ飛ばされたら止める（以前は0件のまま「完了」になっていた）
+          if (doc && /updatePassword/.test(doc.location.pathname)) return finish({ loginRequired: true, reason: 'MOTAのパスワード再設定画面が出ています' });
           if (doc && ready(doc)) { await sleep(300); return finish(doc); }
           await sleep(700);
         }
@@ -166,7 +168,7 @@
       // ① 受付中: 未登録は新規、登録済みで明細が無いもの（メールから入った案件）は明細を補う
       show('受付中の一覧を読込中…');
       const acc = await loadDoc(ACCEPTING, listReady);
-      if (!acc || acc.loginRequired) throw new Error('ログインが切れています');
+      if (!acc || acc.loginRequired) throw new Error((acc && acc.reason) || 'ログインが切れています');
       const accList = readList(acc);
       const accTargets = accList.filter((c) => { const r = byNo.get(c.assessNo); return !r || !r.detail; });
       let i = 0;
@@ -185,8 +187,9 @@
       // ② 受付終了: 入札結果（入札済み・状態不明は送らない＝AIPC版と同じ安全装置）
       show('受付終了の一覧を読込中…');
       const cl = await loadDoc(CLOSED, listReady);
-      if (!cl || cl.loginRequired) throw new Error('ログインが切れています');
+      if (!cl || cl.loginRequired) throw new Error((cl && cl.reason) || 'ログインが切れています');
       const clList = readList(cl);
+      if (!clList.length && !accList.length) throw new Error('MOTAの一覧が0件でした（画面が変わったか、別の画面で止まっています）');
       const resTargets = clList.filter((c) => c.status && c.status !== '入札済み' && byNo.has(c.assessNo));
       i = 0;
       for (const c of resTargets) {
@@ -246,5 +249,6 @@
   const pending = GM_getValue('pendingUntil', 0) > Date.now();
   if (!pending) return;
   if (/\/login/.test(location.pathname)) { onLogin(); return; }
+  if (/updatePassword/.test(location.pathname)) { show('MOTAのパスワード再設定画面です。人が新しいパスワードを設定し、Tampermonkeyのメニュー「MOTA の ID/パスワードを登録」も更新してください', '#c5221f'); post('mota_sync', { source: 'mota_tm', summary: {}, error: 'MOTAのパスワード再設定画面で止まっています' }); return; }
   if (/\/mypage/.test(location.pathname)) { sleep(1500).then(runSync); }
 })();
