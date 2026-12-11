@@ -470,6 +470,11 @@
   /* ========== 当月ステータス（ヒーロー） ========== */
   .month-hero { border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; background:linear-gradient(180deg,var(--bg-panel),var(--bg-soft)); padding:16px 18px; margin-bottom:22px; }
   .month-hero .mh-head { font-size:14px; font-weight:800; color:var(--ink); letter-spacing:.03em; margin-bottom:14px; display:flex; align-items:center; gap:10px; }
+  .month-hero .mh-per { margin-left:auto; display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .month-hero .mh-per button { border:0; background:#fff; height:28px; padding:0 12px; font:inherit; font-size:12.5px; font-weight:700; color:var(--ink-2); cursor:pointer; letter-spacing:0; }
+  .month-hero .mh-per button + button { border-left:1px solid var(--line); }
+  .month-hero .mh-per button.on { background:#e8f0fe; color:#1557b0; }
+  @media (max-width:720px) { .month-hero .mh-head { flex-wrap:wrap; } .month-hero .mh-per { margin-left:0; width:100%; } .month-hero .mh-per button { flex:1; padding:0 6px; } }
   .month-hero .mh-head .mh-badge { font-size:12px; font-weight:700; color:#fff; background:var(--accent); border-radius:20px; padding:2px 11px; }
   .month-hero .mh-grid { display:grid; grid-template-columns:1fr 1fr 1.7fr 1fr; gap:14px; }
   .month-hero .mh-tile { background:var(--bg-panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
@@ -3832,7 +3837,8 @@
     const barW = target > 0 ? Math.min(100, rate) : 0;
     return `
       <div class="month-hero">
-        <div class="mh-head"><svg class="ic"><use href="#ic-clock"/></svg> ${plabel}ステータス <span class="mh-badge">${disp}</span></div>
+        <div class="mh-head"><svg class="ic"><use href="#ic-clock"/></svg> ${plabel}ステータス <span class="mh-badge">${disp}</span>
+          <span class="mh-per" role="group" aria-label="期間の切り替え">${[['current','当月'],['last','先月'],['last2','先々月'],['custom','期間指定']].map(([k,t]) => `<button type="button" data-mhper="${k}" class="${(typeof currentPeriod !== 'undefined' ? currentPeriod : 'current') === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>
         <div class="mh-grid">
           <div class="mh-tile"><div class="mh-label">目標</div><div class="mh-val">${target || 0}<span>件</span></div><div class="mh-sub">成約目標</div></div>
           <div class="mh-tile"><div class="mh-label">実績</div><div class="mh-val">${deal}<span>件</span></div><div class="mh-sub">成約（成約日で数える）</div></div>
@@ -4800,7 +4806,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1203b'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1211a'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
@@ -7318,6 +7324,12 @@
   }
 
   // 期間chip切替
+  // ダッシュボード上部（○○ステータス）の切り替えボタン。中身は下の期間チップを押すだけ（2026/12/11〜）
+  document.getElementById('top-hero')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mhper]'); if (!b) return;
+    const chip = document.querySelector(`.period-chip[data-period="${b.dataset.mhper}"]`);
+    if (chip) chip.click();
+  });
   const periodDisplay = document.getElementById('periodDisplay');
   const customLabel = document.getElementById('customLabel');
   let currentPeriod = 'current';
