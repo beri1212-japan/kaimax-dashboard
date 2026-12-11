@@ -498,6 +498,8 @@
   .month-hero .mr-table td { text-align:right; padding:4px 12px; border-bottom:1px solid #eef0f2; color:var(--ink-2); font-variant-numeric:tabular-nums; }
   .month-hero .mr-table td.mr-rate { color:var(--ink); font-weight:700; }
   .month-hero .mr-table td.mr-real { color:#c2551f; font-weight:700; }
+  .month-hero .mr-table tr.mr-ref td { color:var(--ink-3); font-size:11.5px; font-weight:400; }
+  .month-hero .mr-table tr.mr-ref td.mr-name { padding-left:24px; }
   .month-hero .mr-table tr.mr-sub td { background:#f8f9fa; font-weight:700; color:var(--ink); }
   .month-hero .mr-table tr.mr-total td { background:#e8f0fe; font-weight:800; color:var(--ink); border-bottom:0; }
   .month-hero .mh-sec b { color:var(--ink); font-family:Arial,inherit; }
@@ -3884,16 +3886,26 @@
     };
     const OTHER = ['mota', 'carsensor', 'navikuru', 'yahoo'];   // 他社媒体（一括査定・掲載型）
     const OWN = ['self', 'line', 'shop', 'other'];               // 自社・直接
+    // MOTAは「売却時期 1ヶ月以内」の案件だけに入札している（2026/12/11 川縁さん）。計・合計はこちらで数え、MOTA全数は参考として出す
+    const timingOf = c => ((caseExtra && caseExtra.get(String(c.no))) || {}).saleTiming || c.timing || '';
+    const isM1 = c => c.media === 'mota' && /1\s*[ヶかカヵケ]?\s*月以内|一ヶ月以内/.test(timingOf(c));
+    const counted = c => c.media !== 'mota' || isM1(c);
     const allDeals = dealsInPeriod('all');
     const by = m => [casesByMedia(m), allDeals.filter(c => c.media === m)];
-    const grp = ms => [cases.filter(c => ms.includes(c.media)), allDeals.filter(c => ms.includes(c.media))];
+    const grp = ms => [cases.filter(c => ms.includes(c.media) && counted(c)), allDeals.filter(c => ms.includes(c.media) && counted(c))];
     const rows = [];
-    OTHER.forEach(m => { const [l, d] = by(m); if (l.length || d.length) rows.push(row(mediaLabels[m], l, d)); });
+    OTHER.forEach(m => {
+      const [l, d] = by(m); if (!l.length && !d.length) return;
+      if (m === 'mota') {
+        rows.push(row('MOTA（1ヶ月以内）', l.filter(isM1), d.filter(isM1)));
+        rows.push(row('MOTA 全数（参考）', l, d, 'mr-ref'));
+      } else rows.push(row(mediaLabels[m], l, d));
+    });
     rows.push(row('他社媒体 計', ...grp(OTHER), 'mr-sub'));
     OWN.forEach(m => { const [l, d] = by(m); if (l.length || d.length) rows.push(row(mediaLabels[m], l, d)); });
     rows.push(row('自社・直接 計', ...grp(OWN), 'mr-sub'));
-    rows.push(row('合計', cases, allDeals, 'mr-total'));
-    return `<div class="mr-wrap"><div class="mr-title">媒体別の実績 <span>アポ率・査定率・成約率＝期間内に受信した案件のうち、そこまで進んだ割合／成約実績＝期間内に成約した件数（成約日）</span></div>
+    rows.push(row('合計', cases.filter(counted), allDeals.filter(counted), 'mr-total'));
+    return `<div class="mr-wrap"><div class="mr-title">媒体別の実績 <span>アポ率・査定率・成約率＝期間内に受信した案件のうち、そこまで進んだ割合／成約実績＝期間内に成約した件数（成約日）／MOTAは売却時期「1ヶ月以内」だけを計・合計に入れています</span></div>
       <div class="mr-scroll"><table class="mr-table"><thead><tr><th>媒体</th><th>受信</th><th>アポ</th><th>アポ率</th><th>査定</th><th>査定率</th><th>成約</th><th>成約率</th><th>成約実績</th><th>成約額</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
   }
 
@@ -4844,7 +4856,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1211b'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1211c'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
@@ -7683,7 +7695,7 @@
   let caseExtra = new Map(), ssContracts = [], outcomes = new Map();
   async function loadRowsFromDB() {
     const [cs, calls, ins, ocs] = await Promise.all([
-      selectAll('kaimax_cases', 'id,case_no,media,received_on,received_raw,customer_name,tel,car_name,bid,bid_result,rival_memo,assess,result,followup_raw,assignee,note,desired_raw,offered_raw,deal_raw,address,email,model_year,mileage,call_memo,reply_status,vin,contract_no,deal_on,assess_on,deal_marked_on,reply_token',
+      selectAll('kaimax_cases', 'id,case_no,media,received_on,received_raw,customer_name,tel,car_name,bid,bid_result,rival_memo,assess,result,followup_raw,assignee,note,desired_raw,offered_raw,deal_raw,address,email,model_year,mileage,call_memo,reply_status,vin,contract_no,deal_on,assess_on,deal_marked_on,reply_token,sale_timing',
         q => q.is('deleted_at', null).order('case_no')),
       selectAll('kaimax_calls', 'case_id,seq,result,called_raw', q => q.order('case_id').order('seq')),
       selectAll('kaimax_contracts', 'contract_no,contract_on,status,customer_name,maker,car,grade,vin,first_reg,mileage,amount,trade_in_yen,assignee,auto_kind,excluded,exclude_reason,synced_at').catch(() => []),
@@ -7692,7 +7704,7 @@
     // シート形に載らない項目（車台番号・契約番号・成約日）は案件NOで引けるように別に持つ
     // ①コールの日付はシート形に列が無いので別に持つ（2026/10/25から記録）
     const call1 = new Map(calls.filter(k => k.seq === 1 && k.called_raw).map(k => [k.case_id, k.called_raw]));
-    caseExtra = new Map(cs.map(c => [String(c.case_no), { vin: c.vin || '', contractNo: c.contract_no || '', dealOn: c.deal_on || '', markedOn: c.deal_marked_on || '', replyToken: c.reply_token || '', assessOn: c.assess_on || '', call1: call1.get(c.id) || '' }]));
+    caseExtra = new Map(cs.map(c => [String(c.case_no), { vin: c.vin || '', contractNo: c.contract_no || '', dealOn: c.deal_on || '', markedOn: c.deal_marked_on || '', replyToken: c.reply_token || '', assessOn: c.assess_on || '', saleTiming: c.sale_timing || '', call1: call1.get(c.id) || '' }]));
     // smart-sign の買取契約（成約の正本）。画面側では car_id=契約番号・status=成約(契約済のとき) の形にそろえて使う
     ssContracts = (ins || []).map(k => ({ car_id: k.contract_no, vin: k.vin, maker: k.maker, car: k.car, grade: k.grade, first_reg: k.first_reg, mileage: k.mileage,
       assessor: k.assignee, status: k.status === '契約済' ? '成約' : k.status, registered_at: k.contract_on, deal_on: k.contract_on, deal_yen: k.amount, customer: k.customer_name || '', tradeIn: k.trade_in_yen || 0,
