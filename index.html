@@ -3889,7 +3889,8 @@
     // MOTAは「売却時期 1ヶ月以内」の案件だけに入札している（2026/12/11 川縁さん）。計・合計はこちらで数え、MOTA全数は参考として出す
     const timingOf = c => ((caseExtra && caseExtra.get(String(c.no))) || {}).saleTiming || c.timing || '';
     const isM1 = c => c.media === 'mota' && /1\s*[ヶかカヵケ]?\s*月以内|一ヶ月以内/.test(timingOf(c));
-    const counted = c => c.media !== 'mota' || isM1(c);
+    const isM3 = c => c.media === 'mota' && !isM1(c) && /3\s*[ヶかカヵケ]?\s*月以内|三ヶ月以内/.test(timingOf(c));
+    const counted = c => c.media !== 'mota' || isM1(c) || isM3(c);
     const allDeals = dealsInPeriod('all');
     const by = m => [casesByMedia(m), allDeals.filter(c => c.media === m)];
     const grp = ms => [cases.filter(c => ms.includes(c.media) && counted(c)), allDeals.filter(c => ms.includes(c.media) && counted(c))];
@@ -3898,10 +3899,9 @@
       const [l, d] = by(m); if (!l.length && !d.length) return;
       if (m === 'mota') {
         // 売却時期で3つに分ける（2026/12/11）。計・合計に入れるのは1ヶ月以内だけ。3ヶ月以内・その他・全数は参考
-        const isM3 = c => c.media === 'mota' && !isM1(c) && /3\s*[ヶかカヵケ]?\s*月以内|三ヶ月以内/.test(timingOf(c));
         const isMo = c => c.media === 'mota' && !isM1(c) && !isM3(c);
         rows.push(row('MOTA（1ヶ月以内）', l.filter(isM1), d.filter(isM1)));
-        rows.push(row('MOTA（3ヶ月以内）参考', l.filter(isM3), d.filter(isM3), 'mr-ref'));
+        rows.push(row('MOTA（3ヶ月以内）', l.filter(isM3), d.filter(isM3)));
         rows.push(row('MOTA（その他・未定）参考', l.filter(isMo), d.filter(isMo), 'mr-ref'));
         rows.push(row('MOTA 全数（参考）', l, d, 'mr-ref'));
       } else rows.push(row(mediaLabels[m], l, d));
@@ -3910,7 +3910,7 @@
     OWN.forEach(m => { const [l, d] = by(m); if (l.length || d.length) rows.push(row(mediaLabels[m], l, d)); });
     rows.push(row('自社・直接 計', ...grp(OWN), 'mr-sub'));
     rows.push(row('合計', cases.filter(counted), allDeals.filter(counted), 'mr-total'));
-    return `<div class="mr-wrap"><div class="mr-title">媒体別の実績 <span>アポ率・査定率・成約率＝期間内に受信した案件のうち、そこまで進んだ割合／成約実績＝期間内に成約した件数（成約日）／MOTAは売却時期「1ヶ月以内」だけを計・合計に入れています</span></div>
+    return `<div class="mr-wrap"><div class="mr-title">媒体別の実績 <span>アポ率・査定率・成約率＝期間内に受信した案件のうち、そこまで進んだ割合／成約実績＝期間内に成約した件数（成約日）／MOTAは売却時期「1ヶ月以内」「3ヶ月以内」を計・合計に入れています（その他・未定と全数は参考）</span></div>
       <div class="mr-scroll"><table class="mr-table"><thead><tr><th>媒体</th><th>受信</th><th>アポ</th><th>アポ率</th><th>査定</th><th>査定率</th><th>成約</th><th>成約率</th><th>成約実績</th><th>成約額</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
   }
 
@@ -4861,7 +4861,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1211d'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1211e'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
