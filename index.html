@@ -3912,7 +3912,7 @@
     OWN.forEach(m => { const [l, d] = by(m); if (l.length || d.length) rows.push(row(mediaLabels[m], l, d)); });
     rows.push(row('自社・直接 計', ...grp(OWN), 'mr-sub mr-hl'));
     rows.push(row('合計', cases.filter(counted), allDeals.filter(counted), 'mr-total'));
-    return `<div class="mr-wrap"><div class="mr-title">媒体別の実績 <span>アポ率・査定率・成約率＝期間内に受信した案件のうち、そこまで進んだ割合／成約実績＝期間内に成約した件数（成約日）／MOTAは売却時期「1ヶ月以内」「3ヶ月以内」を計・合計に入れています（その他・未定と全数は参考）</span></div>
+    return `<div class="mr-wrap"><div class="mr-title">媒体別の実績 <span>アポ率・査定率・成約率＝期間内に受信した案件のうち、そこまで進んだ割合／成約実績＝期間内に成約した件数（成約日）／MOTAは売却時期「1ヶ月以内」「3ヶ月以内」を計・合計に入れています（その他・未定は参考）</span></div>
       <div class="mr-scroll"><table class="mr-table"><thead><tr><th>媒体</th><th>受信</th><th>アポ</th><th>アポ率</th><th>査定</th><th>査定率</th><th>成約</th><th>成約率</th><th>成約実績</th><th>成約額</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
   }
 
