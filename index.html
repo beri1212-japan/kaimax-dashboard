@@ -488,6 +488,18 @@
   .month-hero .mh-bar { height:9px; background:var(--bg-soft); border-radius:6px; overflow:hidden; margin-top:9px; }
   .month-hero .mh-bar > div { height:100%; border-radius:6px; transition:width .3s; }
   .month-hero .mh-sec { margin-top:13px; font-size:12.5px; color:var(--ink-2); font-weight:600; display:flex; gap:18px; flex-wrap:wrap; }
+  .month-hero .mr-wrap { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
+  .month-hero .mr-title { font-size:13px; font-weight:800; color:var(--ink); margin-bottom:8px; }
+  .month-hero .mr-title span { font-size:11px; font-weight:400; color:var(--ink-3); margin-left:8px; }
+  .month-hero .mr-scroll { overflow-x:auto; }
+  .month-hero .mr-table { border-collapse:collapse; font-size:12.5px; white-space:nowrap; }
+  .month-hero .mr-table th { font-size:11px; font-weight:700; color:var(--ink-3); text-align:right; padding:4px 12px; border-bottom:1px solid var(--line); background:var(--bg-soft,#f8f9fa); }
+  .month-hero .mr-table th:first-child, .month-hero .mr-table td.mr-name { text-align:left; }
+  .month-hero .mr-table td { text-align:right; padding:4px 12px; border-bottom:1px solid #eef0f2; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .month-hero .mr-table td.mr-rate { color:var(--ink); font-weight:700; }
+  .month-hero .mr-table td.mr-real { color:#c2551f; font-weight:700; }
+  .month-hero .mr-table tr.mr-sub td { background:#f8f9fa; font-weight:700; color:var(--ink); }
+  .month-hero .mr-table tr.mr-total td { background:#e8f0fe; font-weight:800; color:var(--ink); border-bottom:0; }
   .month-hero .mh-sec b { color:var(--ink); font-family:Arial,inherit; }
   @media (max-width:720px) { .month-hero .mh-grid { grid-template-columns:1fr 1fr; } }
   /* 成約一覧の集計タイル */
@@ -3820,7 +3832,7 @@
     const list = cases; // 期間フィルタ済み（既定は当月）
     const dealList = dealsInPeriod('all');             // 実績＝期間内に成約した件数（成約日ベース）
     const deal = dealList.length;
-    const apo = list.filter(c => c.calls.some(k => k.result === 'アポ')).length;
+    const apo = list.filter(c => c.calls.some(k => k.result === 'アポ' || k.result === 'アポ確定')).length;
     const assess = list.filter(isAssessed).length;
     const reached = list.filter(hasReached).length;
     const totalM = list.length;
@@ -3855,8 +3867,34 @@
           <span>査定〇 <b>${assess}</b></span>
           <span>成約額 <b>${amount ? '¥' + amount.toLocaleString('ja-JP') : '¥0'}</b></span>
         </div>
+        ${renderMediaRateTable()}
       </div>
     `;
+  }
+
+  // 媒体別の実績表（2026/12/11〜）。「先月の他社媒体のアポ率・成約率は？」にこの表だけで答えられるようにする
+  //  受信〜成約率は「期間内に受信した案件」で数える（成約率＝受信のうち成約まで進んだ割合）。成約実績は成約日で数える（上の実績と同じ）
+  function renderMediaRateTable() {
+    const isApo = c => (c.calls || []).some(k => k.result === 'アポ' || k.result === 'アポ確定');
+    const row = (label, list, deals, cls) => {
+      const n = list.length, apo = list.filter(isApo).length, as = list.filter(isAssessed).length, dl = list.filter(isDeal).length;
+      const amt = deals.reduce((t, c) => t + (c.deal || 0), 0);
+      const pct = (x) => n ? (x / n * 100).toFixed(1) + '%' : '—';
+      return `<tr class="${cls || ''}"><td class="mr-name">${label}</td><td>${n}</td><td>${apo}</td><td class="mr-rate">${pct(apo)}</td><td>${as}</td><td class="mr-rate">${pct(as)}</td><td>${dl}</td><td class="mr-rate">${pct(dl)}</td><td class="mr-real">${deals.length}</td><td class="mr-amt">${amt ? '¥' + amt.toLocaleString('ja-JP') : '—'}</td></tr>`;
+    };
+    const OTHER = ['mota', 'carsensor', 'navikuru', 'yahoo'];   // 他社媒体（一括査定・掲載型）
+    const OWN = ['self', 'line', 'shop', 'other'];               // 自社・直接
+    const allDeals = dealsInPeriod('all');
+    const by = m => [casesByMedia(m), allDeals.filter(c => c.media === m)];
+    const grp = ms => [cases.filter(c => ms.includes(c.media)), allDeals.filter(c => ms.includes(c.media))];
+    const rows = [];
+    OTHER.forEach(m => { const [l, d] = by(m); if (l.length || d.length) rows.push(row(mediaLabels[m], l, d)); });
+    rows.push(row('他社媒体 計', ...grp(OTHER), 'mr-sub'));
+    OWN.forEach(m => { const [l, d] = by(m); if (l.length || d.length) rows.push(row(mediaLabels[m], l, d)); });
+    rows.push(row('自社・直接 計', ...grp(OWN), 'mr-sub'));
+    rows.push(row('合計', cases, allDeals, 'mr-total'));
+    return `<div class="mr-wrap"><div class="mr-title">媒体別の実績 <span>アポ率・査定率・成約率＝期間内に受信した案件のうち、そこまで進んだ割合／成約実績＝期間内に成約した件数（成約日）</span></div>
+      <div class="mr-scroll"><table class="mr-table"><thead><tr><th>媒体</th><th>受信</th><th>アポ</th><th>アポ率</th><th>査定</th><th>査定率</th><th>成約</th><th>成約率</th><th>成約実績</th><th>成約額</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
   }
 
   // ===== KPIタイル（大きい数字＋前月比＋スパークライン）=====
@@ -4806,7 +4844,7 @@
   // 目的: スマホで「電話番号タップ→通話→復帰」した際、PWAのリロードや復帰直後の通信失敗で
   //   架電記録が失われるのを防ぐ。記録は端末(localStorage)に即控え、送信成功で消す。
   //   失敗時はアプリ復帰・オンライン復帰・再読込のたびに自動再送する（記録が消えない）。
-  const APP_BUILD = 'ver 1211a'; // ← この番号がスマホに出ていれば最新版が届いています
+  const APP_BUILD = 'ver 1211b'; // ← この番号がスマホに出ていれば最新版が届いています
   const OUTBOX_KEY = 'kaimax_outbox';
   let _outboxFlushing = false;
   function outboxGet() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; } catch (e) { return []; } }
