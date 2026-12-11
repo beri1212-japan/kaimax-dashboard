@@ -3886,7 +3886,7 @@
     };
     const OTHER = ['mota', 'carsensor', 'navikuru', 'yahoo'];   // 他社媒体（一括査定・掲載型）
     const OWN = ['self', 'line', 'shop', 'other'];               // 自社・直接
-    // MOTAは「売却時期 1ヶ月以内」の案件だけに入札している（2026/12/11 川縁さん）。計・合計はこちらで数え、MOTA全数は参考として出す
+    // MOTAは「売却時期 1ヶ月以内」の案件だけに入札している（2026/12/11 川縁さん）。計・合計はこちらで数え、MOTA全数は参考として出す（12/11 3ヶ月以内も計・合計に含める）
     const timingOf = c => ((caseExtra && caseExtra.get(String(c.no))) || {}).saleTiming || c.timing || '';
     const isM1 = c => c.media === 'mota' && /1\s*[ヶかカヵケ]?\s*月以内|一ヶ月以内/.test(timingOf(c));
     const isM3 = c => c.media === 'mota' && !isM1(c) && /3\s*[ヶかカヵケ]?\s*月以内|三ヶ月以内/.test(timingOf(c));
@@ -3898,7 +3898,7 @@
     OTHER.forEach(m => {
       const [l, d] = by(m); if (!l.length && !d.length) return;
       if (m === 'mota') {
-        // 売却時期で3つに分ける（2026/12/11）。計・合計に入れるのは1ヶ月以内だけ。3ヶ月以内・その他・全数は参考
+        // 売却時期で3つに分ける（2026/12/11）。計・合計に入れるのは1ヶ月以内と3ヶ月以内。その他・全数は参考
         const isMo = c => c.media === 'mota' && !isM1(c) && !isM3(c);
         rows.push(row('MOTA（1ヶ月以内）', l.filter(isM1), d.filter(isM1)));
         rows.push(row('MOTA（3ヶ月以内）', l.filter(isM3), d.filter(isM3)));
